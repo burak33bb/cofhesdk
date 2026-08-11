@@ -54,6 +54,38 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
+      name: 'accessList',
+      inputs: [
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [
+        {
+          name: 'isAllowed',
+          type: 'bool',
+          internalType: 'bool',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'accessListEnabled',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bool',
+          internalType: 'bool',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
       name: 'acl',
       inputs: [],
       outputs: [
@@ -67,6 +99,32 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
+      name: 'addAggregator',
+      inputs: [
+        {
+          name: '_aggregatorAddress',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'addToAccessList',
+      inputs: [
+        {
+          name: 'accounts',
+          type: 'address[]',
+          internalType: 'address[]',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
       name: 'aggregator',
       inputs: [],
       outputs: [
@@ -74,6 +132,25 @@ export const MockTaskManagerArtifact = {
           name: '',
           type: 'address',
           internalType: 'address',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'aggregators',
+      inputs: [
+        {
+          name: 'aggregator',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [
+        {
+          name: 'isActiveAggregator',
+          type: 'bool',
+          internalType: 'bool',
         },
       ],
       stateMutability: 'view',
@@ -236,6 +313,34 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
+      name: 'disable',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'disableAccessList',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'enable',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'enableAccessList',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
       name: 'exists',
       inputs: [],
       outputs: [
@@ -292,6 +397,19 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
+      name: 'getVersion',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'uint8',
+          internalType: 'uint8',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
       name: 'handleDecryptResult',
       inputs: [
         {
@@ -305,7 +423,7 @@ export const MockTaskManagerArtifact = {
           internalType: 'uint256',
         },
         {
-          name: '',
+          name: 'requestors',
           type: 'address[]',
           internalType: 'address[]',
         },
@@ -354,6 +472,13 @@ export const MockTaskManagerArtifact = {
         },
       ],
       stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'incVersion',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
     },
     {
       type: 'function',
@@ -449,6 +574,19 @@ export const MockTaskManagerArtifact = {
           internalType: 'uint256',
         },
       ],
+      outputs: [
+        {
+          name: '',
+          type: 'bool',
+          internalType: 'bool',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'isEnabled',
+      inputs: [],
       outputs: [
         {
           name: '',
@@ -570,6 +708,19 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
+      name: 'removeAggregator',
+      inputs: [
+        {
+          name: '_aggregatorAddress',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
       name: 'removeFirstLetter',
       inputs: [
         {
@@ -586,6 +737,19 @@ export const MockTaskManagerArtifact = {
         },
       ],
       stateMutability: 'pure',
+    },
+    {
+      type: 'function',
+      name: 'removeFromAccessList',
+      inputs: [
+        {
+          name: 'accounts',
+          type: 'address[]',
+          internalType: 'address[]',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
     },
     {
       type: 'function',
@@ -724,6 +888,19 @@ export const MockTaskManagerArtifact = {
         },
       ],
       stateMutability: 'pure',
+    },
+    {
+      type: 'function',
+      name: 'verifierSigner',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      stateMutability: 'view',
     },
     {
       type: 'function',
@@ -889,6 +1066,64 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'event',
+      name: 'AccessGranted',
+      inputs: [
+        {
+          name: 'account',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'AccessListEnabledSet',
+      inputs: [
+        {
+          name: 'enabled',
+          type: 'bool',
+          indexed: false,
+          internalType: 'bool',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'AccessRevoked',
+      inputs: [
+        {
+          name: 'account',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'DecryptResultSignerChanged',
+      inputs: [
+        {
+          name: 'oldSigner',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+        {
+          name: 'newSigner',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
       name: 'DecryptionResult',
       inputs: [
         {
@@ -908,6 +1143,25 @@ export const MockTaskManagerArtifact = {
           type: 'address',
           indexed: true,
           internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'InputVerified',
+      inputs: [
+        {
+          name: 'ctHash',
+          type: 'uint256',
+          indexed: true,
+          internalType: 'uint256',
+        },
+        {
+          name: 'commitment',
+          type: 'bytes32',
+          indexed: false,
+          internalType: 'bytes32',
         },
       ],
       anonymous: false,
@@ -975,6 +1229,25 @@ export const MockTaskManagerArtifact = {
       anonymous: false,
     },
     {
+      type: 'event',
+      name: 'VerifierSignerChanged',
+      inputs: [
+        {
+          name: 'oldSigner',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+        {
+          name: 'newSigner',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
       type: 'error',
       name: 'ACLNotAllowed',
       inputs: [
@@ -989,6 +1262,16 @@ export const MockTaskManagerArtifact = {
           internalType: 'address',
         },
       ],
+    },
+    {
+      type: 'error',
+      name: 'CofheIsUnavailable',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'DecryptFunctionNotSupported',
+      inputs: [],
     },
     {
       type: 'error',
@@ -1196,8 +1479,19 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'error',
-      name: 'NotImplemented',
+      name: 'LengthMismatch',
       inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'NotOnAccessList',
+      inputs: [
+        {
+          name: 'caller',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
     },
     {
       type: 'error',
@@ -1258,6 +1552,17 @@ export const MockTaskManagerArtifact = {
         },
         {
           name: 'maxAllowed',
+          type: 'uint256',
+          internalType: 'uint256',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'UnsupportedType',
+      inputs: [
+        {
+          name: 't',
           type: 'uint256',
           internalType: 'uint256',
         },

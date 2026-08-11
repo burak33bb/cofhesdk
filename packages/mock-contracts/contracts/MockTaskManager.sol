@@ -22,14 +22,19 @@ error InvalidInputForFunction(string functionName, uint8 inputType);
 error InvalidSecurityZone(int32 zone, int32 min, int32 max);
 error InvalidSignature();
 error InvalidSigner(address signer, address expectedSigner);
+error UnsupportedType(uint256 t);
+error LengthMismatch();
 
 // Access control errors
 error InvalidAddress();
 error OnlyOwnerAllowed(address caller);
 error OnlyAggregatorAllowed(address caller);
+error CofheIsUnavailable();
+error NotOnAccessList(address caller);
 
 // Operation-specific errors
 error RandomFunctionNotSupported();
+error DecryptFunctionNotSupported();
 error NotImplemented();
 
 library TMCommon {
@@ -112,9 +117,6 @@ library TMCommon {
     // Calculate Keccak256 hash
     bytes32 hash = keccak256(combined);
 
-    // TODO: Trivially encrypted here isn't matching the check in `checkAllowed`
-    // - arcitect 2025-04-02
-
     uint256 ctHash = appendMetadata(
       uint256(hash),
       securityZone,
@@ -158,10 +160,6 @@ library TMCommon {
     return uint256((SHIFTED_TYPE_MASK | SECURITY_ZONE_MASK) & hash);
   }
 
-  function isTriviallyEncryptedFromHash(uint256 hash) internal pure returns (bool) {
-    return (hash & TRIVIALLY_ENCRYPTED_MASK) == TRIVIALLY_ENCRYPTED_MASK;
-  }
-
   function computeDecryptResultHash(
     uint256 ctHash,
     uint256 result,
@@ -200,8 +198,11 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
   function initialize(address initialOwner) public {
     owner = initialOwner;
     initialized = true;
+    // NOTE: MOCK — production seeds these with address(1); the mock uses address(0) so that
+    // signature verification is skipped until a plugin calls setVerifierSigner/setDecryptResultSigner.
     verifierSigner = address(0);
     decryptResultSigner = address(0);
+    isEnabled = true;
   }
 
   modifier onlyOwner() {
@@ -226,6 +227,12 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
   event TaskCreated(uint256 ctHash, string operation, uint256 input1, uint256 input2, uint256 input3);
   event ProtocolNotification(uint256 ctHash, string operation, string errorMessage);
   event DecryptionResult(uint256 ctHash, uint256 result, address indexed requestor);
+  event InputVerified(uint256 indexed ctHash, bytes32 commitment);
+  event DecryptResultSignerChanged(address indexed oldSigner, address indexed newSigner);
+  event VerifierSignerChanged(address indexed oldSigner, address indexed newSigner);
+  event AccessListEnabledSet(bool enabled);
+  event AccessGranted(address indexed account);
+  event AccessRevoked(address indexed account);
 
   struct Task {
     address creator;
@@ -237,23 +244,56 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
   int32 private securityZoneMax;
   int32 private securityZoneMin;
 
-  // Address of the aggregator
+  // Random counter
+  uint256 private randomCounter;
+
+  /// @dev MOCK: retained alongside the production `aggregators` mapping so existing deploy
+  ///      scripts and tests that call `setAggregator` / read `aggregator()` keep working.
   address public aggregator;
+
+  mapping(address aggregator => bool isActiveAggregator) public aggregators;
 
   // Access-Control contract
   MockACL public acl;
 
-  address private verifierSigner;
+  address public verifierSigner;
+
+  uint8 private version;
 
   // Signer address for decrypt result verification (threshold network's signing key)
   address public decryptResultSigner;
+
+  /// @dev Master kill-switch for coprocessor intake. Production sets this in `initialize`
+  ///      (it lives behind a proxy); the mock is deployed directly, so it is also defaulted
+  ///      here so a mock that was never initialized does not revert every operation.
+  bool public isEnabled = true;
+
+  // Optional, owner-controlled access list, off by default (no behavior change until enabled).
+  bool public accessListEnabled;
+  mapping(address account => bool isAllowed) public accessList;
 
   // Storage contract for plaintext results of decrypt operations
   // PlaintextsStorage public plaintextsStorage;
 
   modifier onlyAggregator() {
-    if (msg.sender != aggregator) {
+    if (!aggregators[msg.sender]) {
       revert OnlyAggregatorAllowed(msg.sender);
+    }
+    _;
+  }
+
+  modifier onlyIfEnabled() {
+    if (!isEnabled) {
+      revert CofheIsUnavailable();
+    }
+    _;
+  }
+
+  // Gates task intake to allowlisted callers when the access list is enabled.
+  // Short-circuits when disabled, so the mapping is only read while the list is active.
+  modifier onlyAccessListed() {
+    if (accessListEnabled && !accessList[msg.sender]) {
+      revert NotOnAccessList(msg.sender);
     }
     _;
   }
@@ -262,7 +302,53 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
     return true;
   }
 
-  function sendEventCreated(uint256 ctHash, string memory operation, uint256[] memory inputs) private {
+  function getVersion() public view returns (uint8) {
+    return version;
+  }
+
+  function incVersion() public onlyOwner {
+    version++;
+  }
+
+  function enable() external onlyOwner {
+    isEnabled = true;
+  }
+
+  function disable() external onlyOwner {
+    isEnabled = false;
+  }
+
+  function enableAccessList() external onlyOwner {
+    accessListEnabled = true;
+    emit AccessListEnabledSet(true);
+  }
+
+  function disableAccessList() external onlyOwner {
+    accessListEnabled = false;
+    emit AccessListEnabledSet(false);
+  }
+
+  function addToAccessList(address[] calldata accounts) external onlyOwner {
+    for (uint256 i = 0; i < accounts.length; i++) {
+      if (accounts[i] == address(0)) {
+        revert InvalidAddress();
+      }
+      accessList[accounts[i]] = true;
+      emit AccessGranted(accounts[i]);
+    }
+  }
+
+  function removeFromAccessList(address[] calldata accounts) external onlyOwner {
+    for (uint256 i = 0; i < accounts.length; i++) {
+      if (accounts[i] == address(0)) {
+        revert InvalidAddress();
+      }
+      accessList[accounts[i]] = false;
+      emit AccessRevoked(accounts[i]);
+    }
+  }
+
+  function sendEventCreated(uint256 ctHash, string memory operation, uint256[] memory inputs) private onlyIfEnabled {
     if (inputs.length == 1 || opIs(operation, FunctionId.cast)) {
       emit TaskCreated(ctHash, operation, inputs[0], 0, 0);
 
@@ -322,9 +408,7 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
   }
 
   function checkAllowed(uint256 ctHash) internal view {
-    if (!TMCommon.isTriviallyEncryptedFromHash(ctHash)) {
-      if (!acl.isAllowed(ctHash, msg.sender)) revert ACLNotAllowed(ctHash, msg.sender);
-    }
+    if (!acl.isAllowed(ctHash, msg.sender)) revert ACLNotAllowed(ctHash, msg.sender);
   }
 
   function isUnaryOperation(FunctionId funcId) internal pure returns (bool) {
@@ -352,6 +436,95 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
 
   function isValidSecurityZone(int32 _securityZone) internal view returns (bool) {
     return _securityZone >= securityZoneMin && _securityZone <= securityZoneMax;
+  }
+
+  function isValidSecurityZone(uint256 _securityZone) internal view returns (bool) {
+    if (_securityZone > uint256(int256(type(int32).max))) {
+      return false;
+    }
+
+    return isValidSecurityZone(int32(int256(_securityZone)));
+  }
+
+  function isValidType(uint8 t) internal pure returns (bool) {
+    return
+      t == Utils.EUINT8_TFHE ||
+      t == Utils.EUINT16_TFHE ||
+      t == Utils.EUINT32_TFHE ||
+      t == Utils.EUINT64_TFHE ||
+      t == Utils.EUINT128_TFHE ||
+      t == Utils.EADDRESS_TFHE ||
+      t == Utils.EBOOL_TFHE;
+  }
+
+  function isValidTypeUint256(uint256 t) internal pure returns (bool) {
+    if (t > type(uint8).max) {
+      return false;
+    }
+
+    return isValidType(uint8(t));
+  }
+
+  function validateTrivialEncryptInputs(uint256[] memory extraInputs) internal view {
+    if (extraInputs[1] > type(uint8).max) {
+      revert UnsupportedType(extraInputs[1]);
+    }
+
+    if (!isValidSecurityZone(extraInputs[2])) {
+      revert InvalidSecurityZone(int32(int256(extraInputs[2])), securityZoneMin, securityZoneMax);
+    }
+
+    uint256 valueToEncrypt = extraInputs[0];
+    uint8 toType = uint8(extraInputs[1]);
+
+    if (toType == Utils.EUINT8_TFHE) {
+      if (valueToEncrypt > type(uint8).max) {
+        revert InvalidInputForFunction('trivialEncrypt', toType);
+      }
+    } else if (toType == Utils.EUINT16_TFHE) {
+      if (valueToEncrypt > type(uint16).max) {
+        revert InvalidInputForFunction('trivialEncrypt', toType);
+      }
+    } else if (toType == Utils.EUINT32_TFHE) {
+      if (valueToEncrypt > type(uint32).max) {
+        revert InvalidInputForFunction('trivialEncrypt', toType);
+      }
+    } else if (toType == Utils.EUINT64_TFHE) {
+      if (valueToEncrypt > type(uint64).max) {
+        revert InvalidInputForFunction('trivialEncrypt', toType);
+      }
+    } else if (toType == Utils.EUINT128_TFHE) {
+      if (valueToEncrypt > type(uint128).max) {
+        revert InvalidInputForFunction('trivialEncrypt', toType);
+      }
+    } else if (toType == Utils.EADDRESS_TFHE) {
+      if (valueToEncrypt > type(uint160).max) {
+        revert InvalidInputForFunction('trivialEncrypt', toType);
+      }
+    } else if (toType == Utils.EBOOL_TFHE) {
+      if (valueToEncrypt > 1) {
+        revert InvalidInputForFunction('trivialEncrypt', toType);
+      }
+    } else {
+      revert UnsupportedType(toType);
+    }
+  }
+
+  function validateExtraInputs(uint256[] memory extraInputs, FunctionId funcId) internal view {
+    // The amount of inputs shouldn't be validated here
+    // We validate that the amount of all the inputs (encrypted and plaintext) is not greater than 3
+    // And then we validate that the amount of encrypted inputs is correct
+    // The above forces the amount of extra inputs to be correct
+
+    if (funcId == FunctionId.trivialEncrypt) {
+      validateTrivialEncryptInputs(extraInputs);
+    } else if (funcId == FunctionId.cast) {
+      if (!isValidTypeUint256(extraInputs[0])) {
+        revert UnsupportedType(extraInputs[0]);
+      }
+    } else {
+      revert InvalidOperationInputs(Utils.functionIdToString(funcId));
+    }
   }
 
   function validateEncryptedHashes(uint256[] memory encryptedHashes) internal view {
@@ -450,16 +623,29 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
     FunctionId funcId,
     uint256[] memory encryptedHashes,
     uint256[] memory extraInputs
-  ) external returns (uint256) {
+  ) external onlyAccessListed returns (uint256) {
     if (funcId == FunctionId.random) {
       revert RandomFunctionNotSupported();
     }
+
+    if (funcId == FunctionId.decrypt) {
+      revert DecryptFunctionNotSupported();
+    }
+
+    if (!isValidType(returnType)) {
+      revert UnsupportedType(returnType);
+    }
+
     uint256 inputsLength = encryptedHashes.length + extraInputs.length;
     if (inputsLength > 3) {
       revert TooManyInputs(Utils.functionIdToString(funcId), inputsLength, 3);
     }
 
     validateInputs(encryptedHashes, funcId);
+    if (extraInputs.length > 0) {
+      validateExtraInputs(extraInputs, funcId);
+    }
+
     uint256[] memory inputs = TMCommon.combineInputs(encryptedHashes, extraInputs);
 
     int32 securityZone = getSecurityZone(funcId, encryptedHashes, extraInputs);
@@ -474,16 +660,16 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
   function handleDecryptResult(
     uint256 ctHash,
     uint256 result,
-    address[] calldata /*requestors*/
+    address[] calldata requestors
   ) external onlyAggregator {
-    // plaintextsStorage.storeResult(ctHash, result);
-    // for (uint8 i = 0; i < requestors.length; i++) {
-    //     emit DecryptionResult(ctHash, result, requestors[i]);
-    // }
-
+    // NOTE: MOCK — production delegates storage to PlaintextsStorage.
     _decryptResultReady[ctHash] = true;
     _decryptResult[ctHash] = result;
     _decryptResultReadyTimestamp[ctHash] = uint64(block.timestamp);
+
+    for (uint8 i = 0; i < requestors.length; i++) {
+      emit DecryptionResult(ctHash, result, requestors[i]);
+    }
   }
 
   function handleError(uint256 ctHash, string memory operation, string memory errorMessage) external onlyAggregator {
@@ -492,7 +678,7 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
 
   /// @notice Publish a signed decrypt result to the chain
   /// @dev Anyone with a valid signature from the decrypt network can call this
-  function publishDecryptResult(uint256 ctHash, uint256 result, bytes calldata signature) external {
+  function publishDecryptResult(uint256 ctHash, uint256 result, bytes calldata signature) external onlyIfEnabled {
     _verifyDecryptResult(ctHash, result, signature, true);
     _decryptResultReady[ctHash] = true;
     _decryptResult[ctHash] = result;
@@ -505,10 +691,13 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
     uint256[] calldata ctHashes,
     uint256[] calldata results,
     bytes[] calldata signatures
-  ) external {
+  ) external onlyIfEnabled {
+    uint256 length = ctHashes.length;
+    if (results.length != length || signatures.length != length) revert LengthMismatch();
+
     // Mock implementation: process each result individually
     // Note: publishDecryptResult is defined later in the contract
-    for (uint256 i = 0; i < ctHashes.length; i++) {
+    for (uint256 i = 0; i < length; i++) {
       // Call via external interface to avoid forward reference issue
       this.publishDecryptResult(ctHashes[i], results[i], signatures[i]);
     }
@@ -556,7 +745,7 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
     }
   }
 
-  function verifyInput(EncryptedInput memory input, address sender) external returns (uint256) {
+  function verifyInput(EncryptedInput memory input, address sender) external onlyAccessListed returns (uint256) {
     int32 securityZone = int32(uint32(input.securityZone));
 
     // When signer is set to 0 address we skip this logic to be able to support debug use cases.
@@ -574,52 +763,43 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
 
     uint256 appendedHash = TMCommon.appendMetadata(input.ctHash, securityZone, input.utype, false);
 
+    emit InputVerified(appendedHash, bytes32(input.ctHash));
+
     acl.allowTransient(appendedHash, msg.sender, address(this));
     return appendedHash;
   }
 
   function allow(uint256 ctHash, address account) external {
-    if (!TMCommon.isTriviallyEncryptedFromHash(ctHash)) {
-      acl.allow(ctHash, account, msg.sender);
+    acl.allow(ctHash, account, msg.sender);
 
-      // NOTE: MOCK
-      MOCK_logAllow(account == msg.sender ? 'FHE.allowThis' : 'FHE.allow', ctHash, account);
-    }
+    // NOTE: MOCK
+    MOCK_logAllow(account == msg.sender ? 'FHE.allowThis' : 'FHE.allow', ctHash, account);
   }
 
   function allowGlobal(uint256 ctHash) external {
-    if (!TMCommon.isTriviallyEncryptedFromHash(ctHash)) {
-      acl.allowGlobal(ctHash, msg.sender);
+    acl.allowGlobal(ctHash, msg.sender);
 
-      // NOTE: MOCK
-      MOCK_logAllow('FHE.allowGlobal', ctHash, msg.sender);
-    }
+    // NOTE: MOCK
+    MOCK_logAllow('FHE.allowGlobal', ctHash, msg.sender);
   }
 
   function allowTransient(uint256 ctHash, address account) external {
-    if (!TMCommon.isTriviallyEncryptedFromHash(ctHash)) {
-      acl.allowTransient(ctHash, account, msg.sender);
+    acl.allowTransient(ctHash, account, msg.sender);
 
-      // NOTE: MOCK
-      MOCK_logAllow('FHE.allowTransient', ctHash, account);
-    }
+    // NOTE: MOCK
+    MOCK_logAllow('FHE.allowTransient', ctHash, account);
   }
 
   function allowForDecryption(uint256 ctHash) external {
-    if (!TMCommon.isTriviallyEncryptedFromHash(ctHash)) {
-      uint256[] memory hashes = new uint256[](1);
-      hashes[0] = ctHash;
-      acl.allowForDecryption(hashes, msg.sender);
+    uint256[] memory hashes = new uint256[](1);
+    hashes[0] = ctHash;
+    acl.allowForDecryption(hashes, msg.sender);
 
-      // NOTE: MOCK
-      MOCK_logAllow('FHE.allowForDecryption', ctHash, msg.sender);
-    }
+    // NOTE: MOCK
+    MOCK_logAllow('FHE.allowForDecryption', ctHash, msg.sender);
   }
 
   function isAllowed(uint256 ctHash, address account) external view returns (bool) {
-    if (TMCommon.isTriviallyEncryptedFromHash(ctHash)) {
-      return true;
-    }
     return acl.isAllowed(ctHash, account);
   }
 
@@ -637,13 +817,17 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
   }
 
   function setVerifierSigner(address signer) external onlyOwner {
+    address oldSigner = verifierSigner;
     verifierSigner = signer;
+    emit VerifierSignerChanged(oldSigner, signer);
   }
 
   /// @notice Set the authorized signer for decrypt results
-  /// @param signer The new signer address (must be non-zero for publishDecryptResult to work)
+  /// @param signer The new signer address (address(0) disables verification)
   function setDecryptResultSigner(address signer) external onlyOwner {
+    address oldSigner = decryptResultSigner;
     decryptResultSigner = signer;
+    emit DecryptResultSignerChanged(oldSigner, signer);
   }
 
   function setSecurityZoneMax(int32 securityZone) external onlyOwner {
@@ -676,26 +860,85 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
   //     plaintextsStorage = PlaintextsStorage(_plaintextsStorageAddress);
   // }
 
+  function addAggregator(address _aggregatorAddress) external onlyOwner {
+    if (_aggregatorAddress == address(0)) {
+      revert InvalidAddress();
+    }
+
+    aggregators[_aggregatorAddress] = true;
+  }
+
+  function removeAggregator(address _aggregatorAddress) external onlyOwner {
+    if (_aggregatorAddress == address(0)) {
+      revert InvalidAddress();
+    }
+    aggregators[_aggregatorAddress] = false;
+  }
+
+  /// @dev MOCK: single-aggregator convenience retained for existing deploy scripts. Keeps the
+  ///      production `aggregators` mapping in sync so `onlyAggregator` behaves identically.
   function setAggregator(address _aggregatorAddress) external onlyOwner {
     if (_aggregatorAddress == address(0)) {
       revert InvalidAddress();
     }
+    if (aggregator != address(0)) {
+      aggregators[aggregator] = false;
+    }
     aggregator = _aggregatorAddress;
+    aggregators[_aggregatorAddress] = true;
   }
 
   function isAllowedWithPermission(Permission memory permission, uint256 handle) public view returns (bool) {
     return acl.isAllowedWithPermission(permission, handle);
   }
 
-  // Stub implementations for new ITaskManager interface methods (inc PR #48)
+  function createRandomTask(
+    uint8 returnType,
+    uint256 seed,
+    int32 securityZone
+  ) external onlyIfEnabled onlyAccessListed returns (uint256) {
+    if (!isValidType(returnType)) {
+      revert UnsupportedType(returnType);
+    }
 
-  function createRandomTask(uint8 returnType, uint256 seed, int32 securityZone) external returns (uint256) {
-    // Mock implementation: just return a pseudo-random hash based on seed
-    return uint256(keccak256(abi.encode(returnType, seed, securityZone, block.timestamp)));
+    if (!isValidSecurityZone(securityZone)) {
+      revert InvalidSecurityZone(securityZone, securityZoneMin, securityZoneMax);
+    }
+
+    if (seed == 0) {
+      seed = _generateSeed(securityZone);
+    }
+
+    /// @dev msg.sender is part of the preimage so the same seed from different
+    /// callers yields different handles.
+    uint256[] memory inputs = new uint256[](2);
+    inputs[0] = seed;
+    inputs[1] = uint256(uint160(msg.sender));
+
+    uint256 ctHash = TMCommon.calcPlaceholderKey(returnType, securityZone, inputs, FunctionId.random);
+    acl.allowTransient(ctHash, msg.sender, address(this));
+    emit TaskCreated(ctHash, Utils.functionIdToString(FunctionId.random), seed, uint256(uint32(securityZone)), inputs[1]);
+
+    // NOTE: MOCK — the real coprocessor generates the ciphertext offchain. Derive a
+    // deterministic plaintext from the same preimage so downstream mock ops resolve.
+    // _set masks the value to the handle's type width.
+    _set(ctHash, uint256(keccak256(abi.encodePacked(seed, msg.sender, ctHash))));
+
+    return ctHash;
+  }
+
+  function _generateSeed(int32 securityZone) internal returns (uint256 seed) {
+    seed = uint256(
+      keccak256(abi.encodePacked(blockhash(block.number - 1), block.timestamp, randomCounter, block.chainid, securityZone))
+    );
+    unchecked {
+      // Unchecked increment; overflow is non-concerning and saves gas
+      randomCounter++;
+    }
   }
 
   function isPubliclyAllowed(uint256 ctHash) external view returns (bool) {
-    revert NotImplemented();
+    return acl.globalAllowed(ctHash);
   }
 
   function verifyDecryptResultBatch(
@@ -703,10 +946,11 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
     uint256[] calldata results,
     bytes[] calldata signatures
   ) external view returns (bool) {
-    for (uint256 i = 0; i < ctHashes.length; i++) {
-      if (!_verifyDecryptResult(ctHashes[i], results[i], signatures[i], true)) {
-        return false;
-      }
+    uint256 length = ctHashes.length;
+    if (results.length != length || signatures.length != length) revert LengthMismatch();
+
+    for (uint256 i = 0; i < length; i++) {
+      _verifyDecryptResult(ctHashes[i], results[i], signatures[i], true);
     }
     return true;
   }
@@ -716,10 +960,13 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
     uint256[] calldata results,
     bytes[] calldata signatures
   ) external view returns (bool[] memory) {
-    bool[] memory out = new bool[](ctHashes.length);
-    for (uint256 i = 0; i < ctHashes.length; i++) {
-      out[i] = _verifyDecryptResult(ctHashes[i], results[i], signatures[i], false);
+    uint256 length = ctHashes.length;
+    if (results.length != length || signatures.length != length) revert LengthMismatch();
+
+    bool[] memory validResults = new bool[](length);
+    for (uint256 i = 0; i < length; i++) {
+      validResults[i] = _verifyDecryptResult(ctHashes[i], results[i], signatures[i], false);
     }
-    return out;
+    return validResults;
   }
 }

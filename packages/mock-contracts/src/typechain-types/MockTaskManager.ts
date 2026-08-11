@@ -73,8 +73,13 @@ export interface MockTaskManagerInterface extends Interface {
     nameOrSignature:
       | 'MOCK_logAllow'
       | 'MOCK_setInEuintKey'
+      | 'accessList'
+      | 'accessListEnabled'
       | 'acl'
+      | 'addAggregator'
+      | 'addToAccessList'
       | 'aggregator'
+      | 'aggregators'
       | 'allow'
       | 'allowForDecryption'
       | 'allowGlobal'
@@ -83,22 +88,31 @@ export interface MockTaskManagerInterface extends Interface {
       | 'createRandomTask'
       | 'createTask'
       | 'decryptResultSigner'
+      | 'disable'
+      | 'disableAccessList'
+      | 'enable'
+      | 'enableAccessList'
       | 'exists'
       | 'getDecryptResult'
       | 'getDecryptResultSafe'
+      | 'getVersion'
       | 'handleDecryptResult'
       | 'handleError'
       | 'inMockStorage'
+      | 'incVersion'
       | 'initialize'
       | 'isAllowed'
       | 'isAllowedWithPermission'
+      | 'isEnabled'
       | 'isInitialized'
       | 'isPubliclyAllowed'
       | 'logOps'
       | 'mockStorage'
       | 'publishDecryptResult'
       | 'publishDecryptResultBatch'
+      | 'removeAggregator'
       | 'removeFirstLetter'
+      | 'removeFromAccessList'
       | 'setACLContract'
       | 'setAggregator'
       | 'setDecryptResultSigner'
@@ -108,6 +122,7 @@ export interface MockTaskManagerInterface extends Interface {
       | 'setSecurityZones'
       | 'setVerifierSigner'
       | 'sliceString'
+      | 'verifierSigner'
       | 'verifyDecryptResult'
       | 'verifyDecryptResultBatch'
       | 'verifyDecryptResultBatchSafe'
@@ -115,12 +130,28 @@ export interface MockTaskManagerInterface extends Interface {
       | 'verifyInput'
   ): FunctionFragment;
 
-  getEvent(nameOrSignatureOrTopic: 'DecryptionResult' | 'ProtocolNotification' | 'TaskCreated'): EventFragment;
+  getEvent(
+    nameOrSignatureOrTopic:
+      | 'AccessGranted'
+      | 'AccessListEnabledSet'
+      | 'AccessRevoked'
+      | 'DecryptResultSignerChanged'
+      | 'DecryptionResult'
+      | 'InputVerified'
+      | 'ProtocolNotification'
+      | 'TaskCreated'
+      | 'VerifierSignerChanged'
+  ): EventFragment;
 
   encodeFunctionData(functionFragment: 'MOCK_logAllow', values: [string, BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'MOCK_setInEuintKey', values: [BigNumberish, BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'accessList', values: [AddressLike]): string;
+  encodeFunctionData(functionFragment: 'accessListEnabled', values?: undefined): string;
   encodeFunctionData(functionFragment: 'acl', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'addAggregator', values: [AddressLike]): string;
+  encodeFunctionData(functionFragment: 'addToAccessList', values: [AddressLike[]]): string;
   encodeFunctionData(functionFragment: 'aggregator', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'aggregators', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'allow', values: [BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'allowForDecryption', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'allowGlobal', values: [BigNumberish]): string;
@@ -132,18 +163,25 @@ export interface MockTaskManagerInterface extends Interface {
     values: [BigNumberish, BigNumberish, BigNumberish[], BigNumberish[]]
   ): string;
   encodeFunctionData(functionFragment: 'decryptResultSigner', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'disable', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'disableAccessList', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'enable', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'enableAccessList', values?: undefined): string;
   encodeFunctionData(functionFragment: 'exists', values?: undefined): string;
   encodeFunctionData(functionFragment: 'getDecryptResult', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'getDecryptResultSafe', values: [BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'getVersion', values?: undefined): string;
   encodeFunctionData(
     functionFragment: 'handleDecryptResult',
     values: [BigNumberish, BigNumberish, AddressLike[]]
   ): string;
   encodeFunctionData(functionFragment: 'handleError', values: [BigNumberish, string, string]): string;
   encodeFunctionData(functionFragment: 'inMockStorage', values: [BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'incVersion', values?: undefined): string;
   encodeFunctionData(functionFragment: 'initialize', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'isAllowed', values: [BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'isAllowedWithPermission', values: [PermissionStruct, BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'isEnabled', values?: undefined): string;
   encodeFunctionData(functionFragment: 'isInitialized', values?: undefined): string;
   encodeFunctionData(functionFragment: 'isPubliclyAllowed', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'logOps', values?: undefined): string;
@@ -153,7 +191,9 @@ export interface MockTaskManagerInterface extends Interface {
     functionFragment: 'publishDecryptResultBatch',
     values: [BigNumberish[], BigNumberish[], BytesLike[]]
   ): string;
+  encodeFunctionData(functionFragment: 'removeAggregator', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'removeFirstLetter', values: [string]): string;
+  encodeFunctionData(functionFragment: 'removeFromAccessList', values: [AddressLike[]]): string;
   encodeFunctionData(functionFragment: 'setACLContract', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'setAggregator', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'setDecryptResultSigner', values: [AddressLike]): string;
@@ -163,6 +203,7 @@ export interface MockTaskManagerInterface extends Interface {
   encodeFunctionData(functionFragment: 'setSecurityZones', values: [BigNumberish, BigNumberish]): string;
   encodeFunctionData(functionFragment: 'setVerifierSigner', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'sliceString', values: [string, BigNumberish, BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'verifierSigner', values?: undefined): string;
   encodeFunctionData(functionFragment: 'verifyDecryptResult', values: [BigNumberish, BigNumberish, BytesLike]): string;
   encodeFunctionData(
     functionFragment: 'verifyDecryptResultBatch',
@@ -180,8 +221,13 @@ export interface MockTaskManagerInterface extends Interface {
 
   decodeFunctionResult(functionFragment: 'MOCK_logAllow', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'MOCK_setInEuintKey', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'accessList', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'accessListEnabled', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'acl', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'addAggregator', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'addToAccessList', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'aggregator', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'aggregators', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allow', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allowForDecryption', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allowGlobal', data: BytesLike): Result;
@@ -190,22 +236,31 @@ export interface MockTaskManagerInterface extends Interface {
   decodeFunctionResult(functionFragment: 'createRandomTask', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'createTask', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'decryptResultSigner', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'disable', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'disableAccessList', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'enable', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'enableAccessList', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'exists', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getDecryptResult', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getDecryptResultSafe', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'getVersion', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'handleDecryptResult', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'handleError', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'inMockStorage', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'incVersion', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'initialize', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowed', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowedWithPermission', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'isEnabled', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isInitialized', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isPubliclyAllowed', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'logOps', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'mockStorage', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'publishDecryptResult', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'publishDecryptResultBatch', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'removeAggregator', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'removeFirstLetter', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'removeFromAccessList', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setACLContract', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setAggregator', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setDecryptResultSigner', data: BytesLike): Result;
@@ -215,11 +270,61 @@ export interface MockTaskManagerInterface extends Interface {
   decodeFunctionResult(functionFragment: 'setSecurityZones', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setVerifierSigner', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'sliceString', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'verifierSigner', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'verifyDecryptResult', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'verifyDecryptResultBatch', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'verifyDecryptResultBatchSafe', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'verifyDecryptResultSafe', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'verifyInput', data: BytesLike): Result;
+}
+
+export namespace AccessGrantedEvent {
+  export type InputTuple = [account: AddressLike];
+  export type OutputTuple = [account: string];
+  export interface OutputObject {
+    account: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace AccessListEnabledSetEvent {
+  export type InputTuple = [enabled: boolean];
+  export type OutputTuple = [enabled: boolean];
+  export interface OutputObject {
+    enabled: boolean;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace AccessRevokedEvent {
+  export type InputTuple = [account: AddressLike];
+  export type OutputTuple = [account: string];
+  export interface OutputObject {
+    account: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace DecryptResultSignerChangedEvent {
+  export type InputTuple = [oldSigner: AddressLike, newSigner: AddressLike];
+  export type OutputTuple = [oldSigner: string, newSigner: string];
+  export interface OutputObject {
+    oldSigner: string;
+    newSigner: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
 }
 
 export namespace DecryptionResultEvent {
@@ -229,6 +334,19 @@ export namespace DecryptionResultEvent {
     ctHash: bigint;
     result: bigint;
     requestor: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InputVerifiedEvent {
+  export type InputTuple = [ctHash: BigNumberish, commitment: BytesLike];
+  export type OutputTuple = [ctHash: bigint, commitment: string];
+  export interface OutputObject {
+    ctHash: bigint;
+    commitment: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -265,6 +383,19 @@ export namespace TaskCreatedEvent {
     input1: bigint;
     input2: bigint;
     input3: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace VerifierSignerChangedEvent {
+  export type InputTuple = [oldSigner: AddressLike, newSigner: AddressLike];
+  export type OutputTuple = [oldSigner: string, newSigner: string];
+  export interface OutputObject {
+    oldSigner: string;
+    newSigner: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -309,9 +440,19 @@ export interface MockTaskManager extends BaseContract {
 
   MOCK_setInEuintKey: TypedContractMethod<[ctHash: BigNumberish, value: BigNumberish], [void], 'nonpayable'>;
 
+  accessList: TypedContractMethod<[account: AddressLike], [boolean], 'view'>;
+
+  accessListEnabled: TypedContractMethod<[], [boolean], 'view'>;
+
   acl: TypedContractMethod<[], [string], 'view'>;
 
+  addAggregator: TypedContractMethod<[_aggregatorAddress: AddressLike], [void], 'nonpayable'>;
+
+  addToAccessList: TypedContractMethod<[accounts: AddressLike[]], [void], 'nonpayable'>;
+
   aggregator: TypedContractMethod<[], [string], 'view'>;
+
+  aggregators: TypedContractMethod<[aggregator: AddressLike], [boolean], 'view'>;
 
   allow: TypedContractMethod<[ctHash: BigNumberish, account: AddressLike], [void], 'nonpayable'>;
 
@@ -337,6 +478,14 @@ export interface MockTaskManager extends BaseContract {
 
   decryptResultSigner: TypedContractMethod<[], [string], 'view'>;
 
+  disable: TypedContractMethod<[], [void], 'nonpayable'>;
+
+  disableAccessList: TypedContractMethod<[], [void], 'nonpayable'>;
+
+  enable: TypedContractMethod<[], [void], 'nonpayable'>;
+
+  enableAccessList: TypedContractMethod<[], [void], 'nonpayable'>;
+
   exists: TypedContractMethod<[], [boolean], 'view'>;
 
   getDecryptResult: TypedContractMethod<[ctHash: BigNumberish], [bigint], 'view'>;
@@ -347,8 +496,10 @@ export interface MockTaskManager extends BaseContract {
     'view'
   >;
 
+  getVersion: TypedContractMethod<[], [bigint], 'view'>;
+
   handleDecryptResult: TypedContractMethod<
-    [ctHash: BigNumberish, result: BigNumberish, arg2: AddressLike[]],
+    [ctHash: BigNumberish, result: BigNumberish, requestors: AddressLike[]],
     [void],
     'nonpayable'
   >;
@@ -361,11 +512,15 @@ export interface MockTaskManager extends BaseContract {
 
   inMockStorage: TypedContractMethod<[arg0: BigNumberish], [boolean], 'view'>;
 
+  incVersion: TypedContractMethod<[], [void], 'nonpayable'>;
+
   initialize: TypedContractMethod<[initialOwner: AddressLike], [void], 'nonpayable'>;
 
   isAllowed: TypedContractMethod<[ctHash: BigNumberish, account: AddressLike], [boolean], 'view'>;
 
   isAllowedWithPermission: TypedContractMethod<[permission: PermissionStruct, handle: BigNumberish], [boolean], 'view'>;
+
+  isEnabled: TypedContractMethod<[], [boolean], 'view'>;
 
   isInitialized: TypedContractMethod<[], [boolean], 'view'>;
 
@@ -387,7 +542,11 @@ export interface MockTaskManager extends BaseContract {
     'nonpayable'
   >;
 
+  removeAggregator: TypedContractMethod<[_aggregatorAddress: AddressLike], [void], 'nonpayable'>;
+
   removeFirstLetter: TypedContractMethod<[str: string], [string], 'view'>;
+
+  removeFromAccessList: TypedContractMethod<[accounts: AddressLike[]], [void], 'nonpayable'>;
 
   setACLContract: TypedContractMethod<[_aclAddress: AddressLike], [void], 'nonpayable'>;
 
@@ -406,6 +565,8 @@ export interface MockTaskManager extends BaseContract {
   setVerifierSigner: TypedContractMethod<[signer: AddressLike], [void], 'nonpayable'>;
 
   sliceString: TypedContractMethod<[str: string, start: BigNumberish, length: BigNumberish], [string], 'view'>;
+
+  verifierSigner: TypedContractMethod<[], [string], 'view'>;
 
   verifyDecryptResult: TypedContractMethod<
     [ctHash: BigNumberish, result: BigNumberish, signature: BytesLike],
@@ -441,8 +602,15 @@ export interface MockTaskManager extends BaseContract {
   getFunction(
     nameOrSignature: 'MOCK_setInEuintKey'
   ): TypedContractMethod<[ctHash: BigNumberish, value: BigNumberish], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'accessList'): TypedContractMethod<[account: AddressLike], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'accessListEnabled'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'acl'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(
+    nameOrSignature: 'addAggregator'
+  ): TypedContractMethod<[_aggregatorAddress: AddressLike], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'addToAccessList'): TypedContractMethod<[accounts: AddressLike[]], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'aggregator'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'aggregators'): TypedContractMethod<[aggregator: AddressLike], [boolean], 'view'>;
   getFunction(
     nameOrSignature: 'allow'
   ): TypedContractMethod<[ctHash: BigNumberish, account: AddressLike], [void], 'nonpayable'>;
@@ -469,18 +637,24 @@ export interface MockTaskManager extends BaseContract {
     'nonpayable'
   >;
   getFunction(nameOrSignature: 'decryptResultSigner'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'disable'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'disableAccessList'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'enable'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'enableAccessList'): TypedContractMethod<[], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'exists'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'getDecryptResult'): TypedContractMethod<[ctHash: BigNumberish], [bigint], 'view'>;
   getFunction(
     nameOrSignature: 'getDecryptResultSafe'
   ): TypedContractMethod<[ctHash: BigNumberish], [[bigint, boolean] & { result: bigint; decrypted: boolean }], 'view'>;
+  getFunction(nameOrSignature: 'getVersion'): TypedContractMethod<[], [bigint], 'view'>;
   getFunction(
     nameOrSignature: 'handleDecryptResult'
-  ): TypedContractMethod<[ctHash: BigNumberish, result: BigNumberish, arg2: AddressLike[]], [void], 'nonpayable'>;
+  ): TypedContractMethod<[ctHash: BigNumberish, result: BigNumberish, requestors: AddressLike[]], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'handleError'
   ): TypedContractMethod<[ctHash: BigNumberish, operation: string, errorMessage: string], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'inMockStorage'): TypedContractMethod<[arg0: BigNumberish], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'incVersion'): TypedContractMethod<[], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'initialize'): TypedContractMethod<[initialOwner: AddressLike], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'isAllowed'
@@ -488,6 +662,7 @@ export interface MockTaskManager extends BaseContract {
   getFunction(
     nameOrSignature: 'isAllowedWithPermission'
   ): TypedContractMethod<[permission: PermissionStruct, handle: BigNumberish], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'isEnabled'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'isInitialized'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'isPubliclyAllowed'): TypedContractMethod<[ctHash: BigNumberish], [boolean], 'view'>;
   getFunction(nameOrSignature: 'logOps'): TypedContractMethod<[], [boolean], 'view'>;
@@ -502,7 +677,13 @@ export interface MockTaskManager extends BaseContract {
     [void],
     'nonpayable'
   >;
+  getFunction(
+    nameOrSignature: 'removeAggregator'
+  ): TypedContractMethod<[_aggregatorAddress: AddressLike], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'removeFirstLetter'): TypedContractMethod<[str: string], [string], 'view'>;
+  getFunction(
+    nameOrSignature: 'removeFromAccessList'
+  ): TypedContractMethod<[accounts: AddressLike[]], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'setACLContract'): TypedContractMethod<[_aclAddress: AddressLike], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'setAggregator'
@@ -524,6 +705,7 @@ export interface MockTaskManager extends BaseContract {
   getFunction(
     nameOrSignature: 'sliceString'
   ): TypedContractMethod<[str: string, start: BigNumberish, length: BigNumberish], [string], 'view'>;
+  getFunction(nameOrSignature: 'verifierSigner'): TypedContractMethod<[], [string], 'view'>;
   getFunction(
     nameOrSignature: 'verifyDecryptResult'
   ): TypedContractMethod<[ctHash: BigNumberish, result: BigNumberish, signature: BytesLike], [boolean], 'view'>;
@@ -549,12 +731,35 @@ export interface MockTaskManager extends BaseContract {
   ): TypedContractMethod<[input: EncryptedInputStruct, sender: AddressLike], [bigint], 'nonpayable'>;
 
   getEvent(
+    key: 'AccessGranted'
+  ): TypedContractEvent<AccessGrantedEvent.InputTuple, AccessGrantedEvent.OutputTuple, AccessGrantedEvent.OutputObject>;
+  getEvent(
+    key: 'AccessListEnabledSet'
+  ): TypedContractEvent<
+    AccessListEnabledSetEvent.InputTuple,
+    AccessListEnabledSetEvent.OutputTuple,
+    AccessListEnabledSetEvent.OutputObject
+  >;
+  getEvent(
+    key: 'AccessRevoked'
+  ): TypedContractEvent<AccessRevokedEvent.InputTuple, AccessRevokedEvent.OutputTuple, AccessRevokedEvent.OutputObject>;
+  getEvent(
+    key: 'DecryptResultSignerChanged'
+  ): TypedContractEvent<
+    DecryptResultSignerChangedEvent.InputTuple,
+    DecryptResultSignerChangedEvent.OutputTuple,
+    DecryptResultSignerChangedEvent.OutputObject
+  >;
+  getEvent(
     key: 'DecryptionResult'
   ): TypedContractEvent<
     DecryptionResultEvent.InputTuple,
     DecryptionResultEvent.OutputTuple,
     DecryptionResultEvent.OutputObject
   >;
+  getEvent(
+    key: 'InputVerified'
+  ): TypedContractEvent<InputVerifiedEvent.InputTuple, InputVerifiedEvent.OutputTuple, InputVerifiedEvent.OutputObject>;
   getEvent(
     key: 'ProtocolNotification'
   ): TypedContractEvent<
@@ -565,8 +770,59 @@ export interface MockTaskManager extends BaseContract {
   getEvent(
     key: 'TaskCreated'
   ): TypedContractEvent<TaskCreatedEvent.InputTuple, TaskCreatedEvent.OutputTuple, TaskCreatedEvent.OutputObject>;
+  getEvent(
+    key: 'VerifierSignerChanged'
+  ): TypedContractEvent<
+    VerifierSignerChangedEvent.InputTuple,
+    VerifierSignerChangedEvent.OutputTuple,
+    VerifierSignerChangedEvent.OutputObject
+  >;
 
   filters: {
+    'AccessGranted(address)': TypedContractEvent<
+      AccessGrantedEvent.InputTuple,
+      AccessGrantedEvent.OutputTuple,
+      AccessGrantedEvent.OutputObject
+    >;
+    AccessGranted: TypedContractEvent<
+      AccessGrantedEvent.InputTuple,
+      AccessGrantedEvent.OutputTuple,
+      AccessGrantedEvent.OutputObject
+    >;
+
+    'AccessListEnabledSet(bool)': TypedContractEvent<
+      AccessListEnabledSetEvent.InputTuple,
+      AccessListEnabledSetEvent.OutputTuple,
+      AccessListEnabledSetEvent.OutputObject
+    >;
+    AccessListEnabledSet: TypedContractEvent<
+      AccessListEnabledSetEvent.InputTuple,
+      AccessListEnabledSetEvent.OutputTuple,
+      AccessListEnabledSetEvent.OutputObject
+    >;
+
+    'AccessRevoked(address)': TypedContractEvent<
+      AccessRevokedEvent.InputTuple,
+      AccessRevokedEvent.OutputTuple,
+      AccessRevokedEvent.OutputObject
+    >;
+    AccessRevoked: TypedContractEvent<
+      AccessRevokedEvent.InputTuple,
+      AccessRevokedEvent.OutputTuple,
+      AccessRevokedEvent.OutputObject
+    >;
+
+    'DecryptResultSignerChanged(address,address)': TypedContractEvent<
+      DecryptResultSignerChangedEvent.InputTuple,
+      DecryptResultSignerChangedEvent.OutputTuple,
+      DecryptResultSignerChangedEvent.OutputObject
+    >;
+    DecryptResultSignerChanged: TypedContractEvent<
+      DecryptResultSignerChangedEvent.InputTuple,
+      DecryptResultSignerChangedEvent.OutputTuple,
+      DecryptResultSignerChangedEvent.OutputObject
+    >;
+
     'DecryptionResult(uint256,uint256,address)': TypedContractEvent<
       DecryptionResultEvent.InputTuple,
       DecryptionResultEvent.OutputTuple,
@@ -576,6 +832,17 @@ export interface MockTaskManager extends BaseContract {
       DecryptionResultEvent.InputTuple,
       DecryptionResultEvent.OutputTuple,
       DecryptionResultEvent.OutputObject
+    >;
+
+    'InputVerified(uint256,bytes32)': TypedContractEvent<
+      InputVerifiedEvent.InputTuple,
+      InputVerifiedEvent.OutputTuple,
+      InputVerifiedEvent.OutputObject
+    >;
+    InputVerified: TypedContractEvent<
+      InputVerifiedEvent.InputTuple,
+      InputVerifiedEvent.OutputTuple,
+      InputVerifiedEvent.OutputObject
     >;
 
     'ProtocolNotification(uint256,string,string)': TypedContractEvent<
@@ -598,6 +865,17 @@ export interface MockTaskManager extends BaseContract {
       TaskCreatedEvent.InputTuple,
       TaskCreatedEvent.OutputTuple,
       TaskCreatedEvent.OutputObject
+    >;
+
+    'VerifierSignerChanged(address,address)': TypedContractEvent<
+      VerifierSignerChangedEvent.InputTuple,
+      VerifierSignerChangedEvent.OutputTuple,
+      VerifierSignerChangedEvent.OutputObject
+    >;
+    VerifierSignerChanged: TypedContractEvent<
+      VerifierSignerChangedEvent.InputTuple,
+      VerifierSignerChangedEvent.OutputTuple,
+      VerifierSignerChangedEvent.OutputObject
     >;
   };
 }
