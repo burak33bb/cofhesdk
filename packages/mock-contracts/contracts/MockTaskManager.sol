@@ -803,6 +803,20 @@ contract MockTaskManager is ITaskManager, MockCoFHE {
     return acl.isAllowed(ctHash, account);
   }
 
+  function shareCtHash(uint256 ctHash, address receiver) external {
+    acl.shareCtHash(ctHash, msg.sender, receiver);
+
+    // NOTE: MOCK
+    MOCK_logAllow('FHE.share', ctHash, receiver);
+  }
+
+  function receiveCtHash(uint256 ctHash, address expectedSharer) external {
+    acl.receiveCtHash(ctHash, expectedSharer, msg.sender);
+
+    // NOTE: MOCK
+    MOCK_logAllow('FHE.receive', ctHash, expectedSharer);
+  }
+
   function extractSigner(EncryptedInput memory input, address sender) private view returns (address) {
     bytes memory combined = abi.encodePacked(input.ctHash, input.utype, input.securityZone, sender, block.chainid);
     bytes32 expectedHash = keccak256(combined);

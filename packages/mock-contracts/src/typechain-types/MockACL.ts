@@ -77,6 +77,8 @@ export interface MockACLInterface extends Interface {
       | 'isAllowedForDecryption'
       | 'isAllowedWithPermission'
       | 'persistAllowed'
+      | 'receiveCtHash'
+      | 'shareCtHash'
   ): FunctionFragment;
 
   getEvent(nameOrSignatureOrTopic: 'AllowedForDecryption' | 'EIP712DomainChanged' | 'NewDelegation'): EventFragment;
@@ -104,6 +106,8 @@ export interface MockACLInterface extends Interface {
   encodeFunctionData(functionFragment: 'isAllowedForDecryption', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'isAllowedWithPermission', values: [PermissionStruct, BigNumberish]): string;
   encodeFunctionData(functionFragment: 'persistAllowed', values: [BigNumberish, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'receiveCtHash', values: [BigNumberish, AddressLike, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'shareCtHash', values: [BigNumberish, AddressLike, AddressLike]): string;
 
   decodeFunctionResult(functionFragment: 'TASK_MANAGER_ADDRESS_', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allow', data: BytesLike): Result;
@@ -125,6 +129,8 @@ export interface MockACLInterface extends Interface {
   decodeFunctionResult(functionFragment: 'isAllowedForDecryption', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowedWithPermission', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'persistAllowed', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'receiveCtHash', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'shareCtHash', data: BytesLike): Result;
 }
 
 export namespace AllowedForDecryptionEvent {
@@ -262,6 +268,18 @@ export interface MockACL extends BaseContract {
 
   persistAllowed: TypedContractMethod<[handle: BigNumberish, account: AddressLike], [boolean], 'view'>;
 
+  receiveCtHash: TypedContractMethod<
+    [handle: BigNumberish, expectedSharer: AddressLike, receiver: AddressLike],
+    [void],
+    'nonpayable'
+  >;
+
+  shareCtHash: TypedContractMethod<
+    [handle: BigNumberish, sharer: AddressLike, receiver: AddressLike],
+    [void],
+    'nonpayable'
+  >;
+
   getFunction<T extends ContractMethod = ContractMethod>(key: string | FunctionFragment): T;
 
   getFunction(nameOrSignature: 'TASK_MANAGER_ADDRESS_'): TypedContractMethod<[], [string], 'view'>;
@@ -326,6 +344,16 @@ export interface MockACL extends BaseContract {
   getFunction(
     nameOrSignature: 'persistAllowed'
   ): TypedContractMethod<[handle: BigNumberish, account: AddressLike], [boolean], 'view'>;
+  getFunction(
+    nameOrSignature: 'receiveCtHash'
+  ): TypedContractMethod<
+    [handle: BigNumberish, expectedSharer: AddressLike, receiver: AddressLike],
+    [void],
+    'nonpayable'
+  >;
+  getFunction(
+    nameOrSignature: 'shareCtHash'
+  ): TypedContractMethod<[handle: BigNumberish, sharer: AddressLike, receiver: AddressLike], [void], 'nonpayable'>;
 
   getEvent(
     key: 'AllowedForDecryption'
